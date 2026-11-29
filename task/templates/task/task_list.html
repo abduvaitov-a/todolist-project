@@ -1,59 +1,153 @@
 {% extends 'task/base.html' %}
+{% load humanize %}
+
+{% block title %}Мои задачи{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <h2 class="text-center mb-4 fw-bold text-dark">Мои задачи</h2>
+{# ---------- Заголовок и прогресс ---------- #}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="page-title mb-1">Мои задачи</h1>
+        <p class="text-body-secondary mb-0">
+            {% if stats.total %}Выполнено {{ stats.done }} из {{ stats.total }}{% else %}Список пока пуст{% endif %}
+        </p>
+    </div>
+    {% if stats.done %}
+        <form method="post" action="{% url 'clear_completed' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm btn-link text-body-secondary text-decoration-none">
+                <i class="bi bi-trash3"></i> Очистить выполненные
+            </button>
+        </form>
+    {% endif %}
+</div>
 
-        <div class="card p-4 mb-4 shadow-sm">
-            <h5 class="card-title mb-3 text-secondary"><i class="bi bi-plus-circle"></i> Новая задача</h5>
-            <form method="post">
-                {% csrf_token %}
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Заголовок</label>
-                    {{ form.title }}
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Описание</label>
-                    {{ form.description }}
-                </div>
-                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
-                    <i class="bi bi-plus-lg"></i> Добавить задачу
-                </button>
-            </form>
-        </div>
+<div class="progress app-progress mb-4" role="progressbar" aria-label="Прогресс"
+     aria-valuenow="{{ stats.percent }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar" style="width: {{ stats.percent }}%"></div>
+</div>
 
-        <div class="d-flex flex-column gap-3">
-            {% for task in tasks %}
-                <div class="card task-card p-3 shadow-sm d-flex flex-row justify-content-between align-items-center {% if task.is_completed %}bg-light text-muted{% endif %}">
-                    <div class="pe-3" style="word-break: break-word; max-width: 65%;">
-                        <h5 class="mb-1 fw-bold {% if task.is_completed %}text-decoration-line-through text-muted{% endif %}">
-                            {{ task.title }}
-                        </h5>
-                        {% if task.description %}
-                            <div class="mb-0 text-secondary small" style="white-space: pre-line;">{{ task.description }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="d-flex align-items-center gap-2">
-                        <a href="{% url 'toggle_task' task.pk %}" class="btn btn-sm {% if task.is_completed %}btn-outline-warning{% else %}btn-outline-success{% endif %}" title="Изменить статус">
-                            {% if task.is_completed %}<i class="bi bi-arrow-counterclockwise"></i> Вернуть{% else %}<i class="bi bi-check-lg"></i> Готово{% endif %}
-                        </a>
-                        <a href="{% url 'edit_task' task.pk %}" class="btn btn-sm btn-outline-primary" title="Редактировать">
-                            <i class="bi bi-pencil"></i>
-                        </a>
-                        <a href="{% url 'delete_task' task.pk %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Вы уверены, что хотите удалить эту задачу?')" title="Удалить">
-                            <i class="bi bi-trash"></i>
-                        </a>
-                    </div>
-                </div>
-            {% empty %}
-                <div class="text-center text-muted p-5 bg-white rounded shadow-sm">
-                    <i class="bi bi-inbox fs-1 text-secondary"></i>
-                    <p class="mt-2 mb-0">Задач пока нет. Добавьте первую сверху!</p>
-                </div>
-            {% endfor %}
-        </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card"><span class="stat-value">{{ stats.total }}</span><span class="stat-label">Всего</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card"><span class="stat-value text-primary">{{ stats.active }}</span><span class="stat-label">В работе</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card"><span class="stat-value text-success">{{ stats.done }}</span><span class="stat-label">Готово</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card"><span class="stat-value text-danger">{{ stats.overdue }}</span><span class="stat-label">Просрочено</span></div>
     </div>
 </div>
+
+{# ---------- Форма новой задачи ---------- #}
+<div class="app-card p-3 p-md-4 mb-4">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-12">{% include 'task/includes/field.html' with field=form.title %}</div>
+        </div>
+        {# Если форма вернулась с ошибками — сразу показываем доп. поля раскрытыми #}
+        <div class="collapse {% if form.errors %}show{% endif %}" id="more-fields">
+            {% include 'task/includes/field.html' with field=form.description %}
+            <div class="row g-3">
+                <div class="col-sm-6">{% include 'task/includes/field.html' with field=form.priority %}</div>
+                <div class="col-sm-6">{% include 'task/includes/field.html' with field=form.due_date %}</div>
+            </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center gap-2">
+            <button class="btn btn-sm btn-link text-decoration-none px-0" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#more-fields" aria-expanded="false">
+                <i class="bi bi-sliders"></i>
+                <span class="d-none d-sm-inline">Описание, приоритет, срок</span><span class="d-sm-none">Подробнее</span>
+            </button>
+            <button type="submit" class="btn btn-primary px-4 text-nowrap">
+                <i class="bi bi-plus-lg"></i> Добавить
+            </button>
+        </div>
+    </form>
+</div>
+
+{# ---------- Фильтры и поиск ---------- #}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group filter-tabs" role="group" aria-label="Фильтр">
+        <a href="?status=all{% if query %}&q={{ query|urlencode }}{% endif %}"
+           class="btn btn-sm {% if status == 'all' %}active{% endif %}">Все</a>
+        <a href="?status=active{% if query %}&q={{ query|urlencode }}{% endif %}"
+           class="btn btn-sm {% if status == 'active' %}active{% endif %}">В работе</a>
+        <a href="?status=done{% if query %}&q={{ query|urlencode }}{% endif %}"
+           class="btn btn-sm {% if status == 'done' %}active{% endif %}">Готово</a>
+    </div>
+
+    <form method="get" class="search-form">
+        <input type="hidden" name="status" value="{{ status }}">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Поиск по задачам">
+        </div>
+    </form>
+</div>
+
+{# ---------- Список задач ---------- #}
+<ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+    {% for task in tasks %}
+        <li class="task-item {% if task.is_completed %}is-done{% endif %} priority-{{ task.priority }}">
+            {# Кнопка-чекбокс. Это POST-форма, потому что действие меняет данные #}
+            <form method="post" action="{% url 'toggle_task' task.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="task-check"
+                        title="{% if task.is_completed %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">
+                    <i class="bi bi-check-lg"></i>
+                </button>
+            </form>
+
+            <div class="task-body">
+                <div class="task-title">{{ task.title }}</div>
+                {% if task.description %}
+                    <div class="task-description">{{ task.description|linebreaksbr }}</div>
+                {% endif %}
+                <div class="task-meta">
+                    <span class="badge priority-badge priority-badge-{{ task.priority }}">
+                        {{ task.get_priority_display }}
+                    </span>
+                    {% if task.due_date %}
+                        <span class="{% if task.is_overdue %}text-danger fw-semibold{% endif %}">
+                            <i class="bi bi-calendar-event"></i> {{ task.due_date|date:"j E" }}
+                            {% if task.is_overdue %}· просрочено{% endif %}
+                        </span>
+                    {% endif %}
+                    <span title="Создано {{ task.created_at|date:'d.m.Y H:i' }}">
+                        <i class="bi bi-clock"></i> {{ task.created_at|naturaltime }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="task-actions">
+                <a href="{% url 'edit_task' task.pk %}" class="btn btn-icon" title="Редактировать">
+                    <i class="bi bi-pencil"></i>
+                </a>
+                <a href="{% url 'delete_task' task.pk %}" class="btn btn-icon text-danger" title="Удалить">
+                    <i class="bi bi-trash"></i>
+                </a>
+            </div>
+        </li>
+    {% empty %}
+        <li class="empty-state">
+            <i class="bi bi-{% if query %}search{% else %}inbox{% endif %}"></i>
+            {% if query %}
+                <p>По запросу «{{ query }}» ничего не найдено.</p>
+            {% elif status == 'done' %}
+                <p>Выполненных задач пока нет.</p>
+            {% elif status == 'active' and stats.total %}
+                <p>Всё сделано! Можно отдохнуть 🎉</p>
+            {% else %}
+                <p>Задач пока нет. Добавьте первую!</p>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>
 {% endblock %}

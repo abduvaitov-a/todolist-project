@@ -1,12 +1,10 @@
-version: '3.8'
-
 services:
   web:
     build: .
-    command: >
-      sh -c "python manage.py migrate &&
-             python manage.py runserver 0.0.0.0:8000"
     ports:
       - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "true"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,0.0.0.0"
     volumes:
-      - .:/app
+      - .:/app   # код монтируется в контейнер — изменения видны без пересборки

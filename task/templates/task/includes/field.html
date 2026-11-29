@@ -1,0 +1,14 @@
+{% comment %}
+    Одно поле формы: подпись, само поле, ошибки и подсказка.
+    Использование: {% include 'task/includes/field.html' with field=form.title %}
+{% endcomment %}
+<div class="mb-3">
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% for error in field.errors %}
+        <div class="invalid-feedback d-block">{{ error }}</div>
+    {% endfor %}
+    {% if field.help_text and show_help %}
+        <div class="form-text">{{ field.help_text|safe }}</div>
+    {% endif %}
+</div>

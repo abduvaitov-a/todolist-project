@@ -1,10 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Виртуальные окружения
 venv/
 .venv/
 env/
-__pycache__/
-*.py[cod]
-*$py.class
+
+# Django
 *.sqlite3
+staticfiles/
+
+# Секреты
 .env
+
+# IDE
 .vscode/
 .idea/
